@@ -51,6 +51,12 @@ Embeddings without language models
     onehot_embedding
     substitution_embedding
     kmer_vector
+    scale_embedding
+
+Amino acid counts and frequencies are ``kmer_vector(seq, k=1)`` (``relative=False``
+for counts). Physicochemical properties of a protein that are single numbers or
+profiles along the sequence, such as hydrophobic moment, aliphatic index, net
+charge and isoelectric point, are methods of :class:`~skbio.sequence.Protein`.
 
 """
 
@@ -75,7 +81,12 @@ from ._embedding import (
 )
 
 from ._protein import ProteinEmbedding, ProteinVector, example_protein_embedding
-from ._native import onehot_embedding, substitution_embedding, kmer_vector
+from ._native import (
+    onehot_embedding,
+    substitution_embedding,
+    kmer_vector,
+    scale_embedding,
+)
 
 
 __all__ = [
@@ -94,4 +105,5 @@ __all__ = [
     "onehot_embedding",
     "substitution_embedding",
     "kmer_vector",
+    "scale_embedding",
 ]

@@ -10,8 +10,9 @@ from unittest import TestCase, main
 
 import numpy as np
 import numpy.testing as npt
+import pandas as pd
 
-from skbio import DNA, Protein
+from skbio import DNA, RNA, Protein
 from skbio.sequence import SubstitutionMatrix
 from skbio.embedding import (
     ProteinEmbedding,
@@ -22,6 +23,7 @@ from skbio.embedding import (
     embed_vec_to_distances,
     kmer_vector,
     onehot_embedding,
+    scale_embedding,
     substitution_embedding,
 )
 
@@ -132,6 +134,33 @@ class KmerVectorTests(TestCase):
         self.assertLess(dm["MKVLAA", "MKVLAG"], dm["MKVLAA", "WYWYWY"])
         ids, _ = embed_vec_knn(vecs[:1], vecs[1:], k=1)
         npt.assert_array_equal(ids, [["MKVLAG"]])
+
+
+class ScaleEmbeddingTests(TestCase):
+    def test_protein_frame(self):
+        scale = pd.DataFrame({"f1": [1.0, 2.0], "f2": [-1.0, 0.0]}, index=["A", "K"])
+        emb = scale_embedding(Protein("KAK"), scale)
+        self.assertIs(type(emb), ProteinEmbedding)
+        self.assertEqual(emb.sequence, "KAK")
+        npt.assert_array_equal(emb.embedding, [[2, 0], [1, -1], [2, 0]])
+        # pooling gives the per-sequence descriptor: the mean over residues
+        npt.assert_allclose(emb.pool().vector, [5 / 3, -1 / 3])
+
+    def test_single_value_scale(self):
+        emb = scale_embedding(Protein("ACA"), {"A": 1, "C": 3})
+        self.assertIs(type(emb), ProteinEmbedding)
+        npt.assert_array_equal(emb.embedding, [[1], [3], [1]])
+
+    def test_nucleotides_rejected(self):
+        for seq in (DNA("ACA"), RNA("ACA")):
+            with self.assertRaisesRegex(TypeError, "must be a Protein"):
+                scale_embedding(seq, {"A": 1, "C": 3})
+
+    def test_errors(self):
+        with self.assertRaisesRegex(ValueError, r"\['W'\]"):
+            scale_embedding(Protein("AW"), {"A": 1})
+        with self.assertRaisesRegex(TypeError, "must be a Protein"):
+            scale_embedding("AW", {"A": 1})
 
 
 if __name__ == "__main__":

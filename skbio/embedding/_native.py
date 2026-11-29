@@ -237,3 +237,85 @@ def kmer_vector(sequence, k=2, overlap=True, relative=True):
         counts /= total
     _, vec_cls = _types(sequence)
     return vec_cls(counts, str(sequence))
+
+
+def scale_embedding(sequence, scale):
+    r"""Embed a sequence by a per-character scale, such as amino acid descriptors.
+
+    Each character is represented by its value(s) in a scale supplied by the user,
+    e.g., a hydrophobicity scale or a set of amino acid descriptors (Kidera factors,
+    Z-scales, VHSE scales and the like).
+
+    .. versionadded:: 0.7.5
+
+    Parameters
+    ----------
+    sequence : Protein
+        Protein sequence to embed.
+    scale : dict, pd.Series or pd.DataFrame
+        Values by character, as in :meth:`Protein.scale
+        <skbio.sequence.Protein.scale>`.
+
+    Returns
+    -------
+    ProteinEmbedding
+        Embedding of shape ``(len(sequence), n_values)``: one column for a scale of
+        one value per character, else one per value (e.g., per DataFrame column).
+
+    Raises
+    ------
+    TypeError
+        If `sequence` is not a :class:`~skbio.sequence.Protein`: amino acid scales
+        do not apply to nucleotide sequences.
+    ValueError
+        If the sequence contains characters absent from `scale`.
+
+    See Also
+    --------
+    skbio.sequence.Protein.scale
+    skbio.sequence.Protein.scale_profile
+    substitution_embedding
+
+    Notes
+    -----
+    This wraps :meth:`Protein.scale <skbio.sequence.Protein.scale>` in an
+    embedding object, so that the
+    embedding tools apply to it. In particular, the per-sequence descriptor that
+    tools such as the R package Peptides report for a set of amino acid descriptors
+    (the average of the descriptors over the residues) is ``.pool()`` of this
+    embedding, and such vectors can be compared with
+    :func:`embed_vec_to_distances` or :func:`embed_vec_knn`.
+
+    No scale is built in; take values from the AAindex database or from the
+    publication that defines the scale.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> from skbio import Protein
+    >>> from skbio.embedding import scale_embedding
+    >>> scale = pd.DataFrame({"f1": [0.5, -1.0, 2.0], "f2": [1.0, 0.0, -1.0]},
+    ...                      index=["A", "K", "L"])
+    >>> emb = scale_embedding(Protein("KALA"), scale)
+    >>> emb.embedding
+    array([[-1. ,  0. ],
+           [ 0.5,  1. ],
+           [ 2. , -1. ],
+           [ 0.5,  1. ]])
+
+    The average over residues is the per-sequence descriptor:
+
+    >>> emb.pool().vector
+    array([0.5 , 0.25])
+
+    """
+    if not isinstance(sequence, Protein):
+        raise TypeError(
+            "`sequence` must be a Protein, not "
+            f"{type(sequence).__name__}: amino acid scales do not apply to other "
+            "sequence types."
+        )
+    values = sequence.scale(scale)
+    if values.ndim == 1:
+        values = values[:, None]
+    return ProteinEmbedding(values, str(sequence))

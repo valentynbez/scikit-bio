@@ -324,6 +324,7 @@ class Protein(GrammaredSequence):
         See Also
         --------
         scale_profile
+        skbio.embedding.scale_embedding
 
         Notes
         -----
