@@ -66,6 +66,7 @@ Embedding alignment
     :toctree: generated/
 
     embed_align
+    embed_pair_align
 
 """
 
@@ -96,7 +97,7 @@ from ._native import (
     kmer_vector,
     scale_embedding,
 )
-from ._align import embed_align
+from ._align import embed_align, embed_pair_align
 
 
 __all__ = [
@@ -117,4 +118,5 @@ __all__ = [
     "kmer_vector",
     "scale_embedding",
     "embed_align",
+    "embed_pair_align",
 ]

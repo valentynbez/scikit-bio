@@ -23,6 +23,7 @@
 * Added protein properties computed from formulas, with any tables supplied by the user: `Protein.hydrophobic_moment` (Eisenberg et al., 1982; whole sequence or per window, at any helix or strand angle), `Protein.aliphatic_index` (Ikai, 1980), `Protein.net_charge` (Henderson-Hasselbalch, at one or several pH values) and `Protein.isoelectric_point`, the last two from a user-supplied set of pKa values.
 * Added `scale_embedding` to embed a protein sequence by a user-supplied per-residue scale, e.g., a table of amino acid descriptors such as Kidera factors or Z-scales. Its `pool()` is the per-sequence descriptor (the average over residues), which works with `embed_vec_to_distances`, `embed_vec_knn` and the other embedding utilities.
 * Added `embed_align`, which finds local alignments of two proteins from their per-residue embeddings following the pLM-BLAST algorithm (Kaminski et al., 2023), to detect remote homology that sequence alignment misses. It fills the score matrix with the dynamic programming routines of `pair_align` and returns each alignment with its score, residue ranges and `PairAlignPath`.
+* Added `embed_pair_align` to align two proteins by their per-residue embeddings with a published method: PEbA (Iovino & Ye, 2024), E-score (Ashrafzadeh et al., 2024) or EBA (Pantolini et al., 2024), each with its published scoring and gap settings by default; EBA is the default method. It reuses the dynamic programming of `pair_align` and returns a `PairAlignResult`, supporting global, semi-global and local alignment.
 
 ### Bug Fixes
 
