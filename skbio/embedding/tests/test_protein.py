@@ -30,6 +30,30 @@ class ProteinEmbeddingTests(TestCase):
             "$GKEEIQQRLAQFVDHWKELKQLAAARGQRLEESLEYQ"
             "QFVANVEEEEAWINEKMTLVASED")
 
+    def test_pool(self):
+        emb = ProteinEmbedding(self.emb, self.seq)
+        obs = emb.pool()
+        self.assertIs(type(obs), ProteinVector)
+        self.assertEqual(obs.sequence, self.seq)
+        npt.assert_allclose(obs.vector, self.emb.mean(axis=0))
+        npt.assert_allclose(emb.pool("max").vector, self.emb.max(axis=0))
+        with self.assertRaisesRegex(ValueError, "start token"):
+            emb.pool("cls")
+
+    def test_pool_cls(self):
+        cls_row = np.arange(self.emb.shape[1], dtype=float)
+        full = np.vstack([cls_row, self.emb, np.zeros(self.emb.shape[1])])
+        emb = ProteinEmbedding(full, self.seq, clip_head=True, clip_tail=True)
+        obs = emb.pool("cls")
+        self.assertIs(type(obs), ProteinVector)
+        self.assertEqual(obs.sequence, self.seq)
+        npt.assert_array_equal(obs.vector, cls_row)
+        # the token is a copy, not a view into the caller's array
+        full[0] = -1
+        npt.assert_array_equal(emb.pool("cls").vector, cls_row)
+        # other methods ignore the start and end tokens
+        npt.assert_allclose(emb.pool().vector, full[1:-1].mean(axis=0))
+
     def test_clipping(self):
         emb, s = self.emb, self.seq
         nemb = np.zeros((emb.shape[0] + 2, emb.shape[1]))

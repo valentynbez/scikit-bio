@@ -39,7 +39,8 @@ class ProteinEmbedding(SequenceEmbedding):
     clip_head : bool, optional
         If ``True``, then the first row of the embedding will be removed.
         Some language models specify start tokens, and this parameter can
-        be used to account for this.
+        be used to account for this. The removed row is kept as the start
+        (CLS) token embedding for ``pool("cls")``.
     clip_tail : bool, optional
         If ``True``, then the last row of the embedding will be removed.
         Some language models specify end tokens, and this parameter can
@@ -75,7 +76,9 @@ class ProteinEmbedding(SequenceEmbedding):
 
     def __init__(self, embedding, sequence, clip_head=False, clip_tail=False, **kwargs):
         embedding = np.asarray(embedding)
+        cls = None
         if clip_head:
+            cls = embedding[0].copy()
             embedding = embedding[1:]
         if clip_tail:
             embedding = embedding[:-1]
@@ -84,6 +87,7 @@ class ProteinEmbedding(SequenceEmbedding):
         super(ProteinEmbedding, self).__init__(
             embedding=embedding, sequence=sequence, **kwargs
         )
+        self._cls = cls
 
     @property
     def residues(self):
@@ -188,3 +192,6 @@ class ProteinVector(SequenceVector):
             shape=self.embedding.shape[1],
         )
         return rstr
+
+
+ProteinEmbedding._vector_class = ProteinVector

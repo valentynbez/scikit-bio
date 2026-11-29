@@ -102,6 +102,8 @@ class SequenceEmbedding(Embedding):
             sequence = sequence.encode("ascii")
         seq = np.frombuffer(sequence, dtype=np.uint8)
         super(SequenceEmbedding, self).__init__(embedding, seq, **kwargs)
+        # Embedding of a start (CLS) token, if a subclass clipped one off.
+        self._cls = None
 
     def __str__(self):
         r"""String representation of the underlying sequence."""
@@ -111,6 +113,73 @@ class SequenceEmbedding(Embedding):
     def sequence(self):
         r"""String representation of the underlying sequence."""
         return str(self)
+
+    def pool(self, method="mean"):
+        r"""Pool the per-character embedding into a single vector.
+
+        .. versionadded:: 0.7.5
+
+        Parameters
+        ----------
+        method : {"mean", "max", "cls"}, optional
+            Reduction over the characters of the sequence: the mean (default) or the
+            element-wise maximum of the embedding rows, or "cls" to use the
+            embedding of the start (CLS / BOS) token that the language model
+            prepends to the sequence. "cls" requires that token to have been
+            clipped off on construction (e.g., ``clip_head=True`` in
+            :class:`ProteinEmbedding`), which keeps it aside rather than treating
+            it as a character.
+
+        Returns
+        -------
+        SequenceVector
+            Vector of the same embedding dimension, of the matching vector type
+            (e.g., :class:`ProteinVector` for a :class:`ProteinEmbedding`).
+
+        Raises
+        ------
+        ValueError
+            If `method` is not supported, if the embedding has no rows, or if
+            `method` is "cls" and no start token was clipped off.
+
+        Notes
+        -----
+        The start token is not stored by the ``embed`` file format, so "cls"
+        pooling is unavailable on an embedding read from a file.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from skbio.embedding import ProteinEmbedding
+        >>> emb = ProteinEmbedding(np.array([[1., 4.], [3., 2.]]), "AC")
+        >>> emb.pool().vector
+        array([2., 3.])
+        >>> emb.pool("max").vector
+        array([3., 4.])
+
+        With a start token in the first row:
+
+        >>> emb = ProteinEmbedding(np.array([[9., 9.], [1., 4.], [3., 2.]]), "AC",
+        ...                        clip_head=True)
+        >>> emb.pool("cls").vector
+        array([9., 9.])
+
+        """
+        if method not in ("mean", "max", "cls"):
+            raise ValueError(
+                f"Unsupported pooling method {method!r}. Use 'mean', 'max' or 'cls'."
+            )
+        if method == "cls":
+            if self._cls is None:
+                raise ValueError(
+                    "'cls' pooling requires the start token embedding, which is kept "
+                    "only when clipped off on construction (e.g., clip_head=True)."
+                )
+            return self._vector_class(self._cls, self.sequence)
+        if not self._embedding.shape[0]:
+            raise ValueError("Cannot pool an embedding with no rows.")
+        reduce = np.mean if method == "mean" else np.max
+        return self._vector_class(reduce(self._embedding, axis=0), self.sequence)
 
     def __repr__(self):
         r"""Return a string representation of the SequenceEmbedding object.
@@ -230,6 +299,9 @@ class SequenceVector(EmbeddingVector):
             shape=self.embedding.shape[1],
         )
         return rstr
+
+
+SequenceEmbedding._vector_class = SequenceVector
 
 
 def embed_vec_to_numpy(vectors, validate=True):

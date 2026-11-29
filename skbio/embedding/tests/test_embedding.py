@@ -66,6 +66,23 @@ class SequenceEmbeddingTests(TestCase):
         self.emb = np.random.randn(62, 10)
         self.seq = "IGKEEIQQRLAQFVDHWKELKQLAAARGQRLEESLEYQQFVANVEEEEAWINEKMTLVASED"
 
+    def test_pool(self):
+        emb = SequenceEmbedding(self.emb, self.seq)
+        for method, exp in (("mean", self.emb.mean(axis=0)),
+                            ("max", self.emb.max(axis=0))):
+            obs = emb.pool(method)
+            self.assertIs(type(obs), SequenceVector)
+            self.assertEqual(obs.sequence, self.seq)
+            npt.assert_allclose(obs.vector, exp)
+        npt.assert_allclose(emb.pool().vector, self.emb.mean(axis=0))
+        with self.assertRaisesRegex(ValueError, "Unsupported pooling method"):
+            emb.pool("first")
+        # no start token was clipped off
+        with self.assertRaisesRegex(ValueError, "start token"):
+            emb.pool("cls")
+        with self.assertRaisesRegex(ValueError, "no rows"):
+            SequenceEmbedding(np.empty((0, 3)), "").pool()
+
     def test_repr(self):
         emb, s = self.emb, self.seq
         p_emb = SequenceEmbedding(emb, s)
