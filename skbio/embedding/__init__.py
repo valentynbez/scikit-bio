@@ -58,6 +58,15 @@ for counts). Physicochemical properties of a protein that are single numbers or
 profiles along the sequence, such as hydrophobic moment, aliphatic index, net
 charge and isoelectric point, are methods of :class:`~skbio.sequence.Protein`.
 
+
+Embedding alignment
+-------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    embed_align
+
 """
 
 # ----------------------------------------------------------------------------
@@ -87,6 +96,7 @@ from ._native import (
     kmer_vector,
     scale_embedding,
 )
+from ._align import embed_align
 
 
 __all__ = [
@@ -106,4 +116,5 @@ __all__ = [
     "substitution_embedding",
     "kmer_vector",
     "scale_embedding",
+    "embed_align",
 ]

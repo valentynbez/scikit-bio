@@ -22,6 +22,7 @@
 * Added `Protein.scale` to look up a per-residue scale (e.g., a hydrophobicity scale or a table of amino acid descriptors supplied by the user) along a protein sequence, and `Protein.scale_profile` for its sliding-window average (e.g., a hydropathy profile). Like the other amino acid properties below, these are not available for DNA or RNA.
 * Added protein properties computed from formulas, with any tables supplied by the user: `Protein.hydrophobic_moment` (Eisenberg et al., 1982; whole sequence or per window, at any helix or strand angle), `Protein.aliphatic_index` (Ikai, 1980), `Protein.net_charge` (Henderson-Hasselbalch, at one or several pH values) and `Protein.isoelectric_point`, the last two from a user-supplied set of pKa values.
 * Added `scale_embedding` to embed a protein sequence by a user-supplied per-residue scale, e.g., a table of amino acid descriptors such as Kidera factors or Z-scales. Its `pool()` is the per-sequence descriptor (the average over residues), which works with `embed_vec_to_distances`, `embed_vec_knn` and the other embedding utilities.
+* Added `embed_align`, which finds local alignments of two proteins from their per-residue embeddings following the pLM-BLAST algorithm (Kaminski et al., 2023), to detect remote homology that sequence alignment misses. It fills the score matrix with the dynamic programming routines of `pair_align` and returns each alignment with its score, residue ranges and `PairAlignPath`.
 
 ### Bug Fixes
 
