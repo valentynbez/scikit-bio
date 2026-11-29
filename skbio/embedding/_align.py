@@ -160,9 +160,11 @@ def embed_align(
     row and column of the matrix, so that every region of either protein is
     considered. Along each path, the similarities are smoothed by a moving average;
     runs whose average stays at or above `threshold`, and that cover at least
-    `min_len` residues of each protein, are reported as alignments. An alignment
-    whose regions lie within those of a longer one, as found from neighboring
-    paths, is not reported.
+    `min_len` residues of each protein, are reported as alignments. Paths from
+    neighboring cells yield copies of one alignment that share its start and differ
+    in where they end; of these, the copy with the most similarity in excess of
+    `threshold`, less `gap_cost` per gap, is reported. An alignment whose regions
+    lie within those of a longer one is not reported either.
 
     The default parameters follow those of the pLM-BLAST program. Results are
     similar but not identical to those of pLM-BLAST, which differs as follows:
@@ -233,7 +235,7 @@ def embed_align(
     _fill_matrix_linear(matrices[0], S, np.arange(n, dtype=np.intp), gap, True)
     H = matrices[0]
 
-    hits = {}
+    hits, gain = {}, {}
     for i, j in _border_stops(H, min_len, step):
         if H[i, j] <= 0:
             continue
@@ -257,8 +259,12 @@ def embed_align(
             if key in hits:
                 continue
             pairs = seg[:, (seg >= 0).all(axis=0)]
+            sims = S[pairs[0], pairs[1]]
+            gain[key] = float((sims - threshold).sum()) - gap_cost * (
+                seg.shape[1] - sims.size
+            )
             hits[key] = (
-                float(S[pairs[0], pairs[1]].mean()),
+                float(sims.mean()),
                 seg.shape[1],
                 key[0],
                 key[2] + 1,
@@ -267,10 +273,23 @@ def embed_align(
                 PairAlignPath.from_indices(seg),
             )
 
-    # Paths traced from neighboring cells share their core; keep the longest copy.
+    # Paths traced back from neighboring border cells converge towards their start,
+    # so copies of one alignment share their first residue pair and differ in where
+    # they end. Keep one copy per start, as pLM-BLAST's result filter does. It keeps
+    # the copy of highest mean similarity, which favors short cores (on ECOD30 that
+    # lowered recovered structural pairs from 0.66 to 0.52); the copy kept here has
+    # the most similarity in excess of `threshold`, less `gap_cost` per gap. Then
+    # drop hits that lie within a longer one.
     # ponytail: O(hits^2) containment check; hits per pair are few.
+    best = {}
+    for key, hit in hits.items():
+        start = (hit[2], hit[4])
+        if start not in best or gain[key] > gain[best[start]]:
+            best[start] = key
     kept = []
-    for hit in sorted(hits.values(), key=lambda h: h[1], reverse=True):
+    for hit in sorted(
+        (hits[k] for k in best.values()), key=lambda h: h[1], reverse=True
+    ):
         if not any(
             k[2] <= hit[2] and hit[3] <= k[3] and k[4] <= hit[4] and hit[5] <= k[5]
             for k in kept

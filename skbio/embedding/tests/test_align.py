@@ -84,6 +84,24 @@ class EmbedAlignTests(TestCase):
         self.assertEqual(len(embed_align(emb1, emb2)), 0)
         self.assertEqual(len(embed_align(emb1, emb2, min_len=15, window=10)), 1)
 
+    def test_interior_regions_reported_once(self):
+        # Two shared regions away from both ends. Paths traced back from
+        # neighboring border cells yield copies of each alignment that share its
+        # start; each region must be reported once.
+        d1, d2 = _rand(self.rng, 40), _rand(self.rng, 40)
+        emb1 = np.vstack(
+            [_rand(self.rng, 60), d1, _rand(self.rng, 60), d2, _rand(self.rng, 60)]
+        )
+        emb2 = np.vstack(
+            [_rand(self.rng, 80), d2, _rand(self.rng, 50), d1, _rand(self.rng, 70)]
+        )
+        exp = np.array([[60, 100, 170, 210], [160, 200, 80, 120]])
+        for kwargs in ({}, {"enhance": True, "threshold": 2}):
+            obs = np.array(sorted(self.coords(embed_align(emb1, emb2, **kwargs))))
+            self.assertEqual(len(obs), 2)
+            # the trailing moving average shifts boundaries by a few residues
+            self.assertLessEqual(np.abs(obs - exp).max(), 3)
+
     def test_float16(self):
         emb = _rand(self.rng, 40).astype(np.float16)
         self.assertListEqual(self.coords(embed_align(emb, emb)), [[0, 40, 0, 40]])
