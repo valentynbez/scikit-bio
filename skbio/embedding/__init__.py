@@ -41,6 +41,17 @@ Embedding vector utilities
     embed_vec_to_dataframe
     embed_vec_knn
 
+
+Embeddings without language models
+-----------------------------------
+
+.. autosummary::
+    :toctree: generated/
+
+    onehot_embedding
+    substitution_embedding
+    kmer_vector
+
 """
 
 # ----------------------------------------------------------------------------
@@ -64,6 +75,7 @@ from ._embedding import (
 )
 
 from ._protein import ProteinEmbedding, ProteinVector, example_protein_embedding
+from ._native import onehot_embedding, substitution_embedding, kmer_vector
 
 
 __all__ = [
@@ -79,4 +91,7 @@ __all__ = [
     "ProteinEmbedding",
     "ProteinVector",
     "example_protein_embedding",
+    "onehot_embedding",
+    "substitution_embedding",
+    "kmer_vector",
 ]

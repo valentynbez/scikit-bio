@@ -18,6 +18,7 @@
 * Added `SequenceEmbedding.pool` to reduce a per-character embedding (e.g., per-residue embedding from a protein language model) into a single vector by mean or max pooling, or by taking the start (CLS) token embedding, which `ProteinEmbedding` now keeps when `clip_head=True`. It returns the matching vector type, such as `ProteinVector` for a `ProteinEmbedding`.
 * Added `embed_vec_knn` to find the k nearest reference vectors of each query vector, with cosine distance by default.
 * Added the `keyed_embed` format to read HDF5 files that store one embedding per object as a dataset named by its identifier, such as the precomputed protein language model embeddings distributed by UniProt and files written by bio_embeddings. 1D datasets are read as `ProteinVector` and 2D datasets as `ProteinEmbedding`. Sequences are joined by identifier from a mapping or from `Protein` objects read from FASTA, matching UniProt FASTA identifiers (`sp|ACC|NAME`) by accession.
+* Added embeddings that need no language model: `onehot_embedding` and `substitution_embedding` (e.g., BLOSUM62 rows) per character, and `kmer_vector` for k-mer frequency vectors over all canonical k-mers. They return the same embedding and vector types as language model embeddings, and so work with `pool`, `embed_vec_to_distances`, `embed_vec_knn` and the other utilities.
 
 ### Bug Fixes
 
