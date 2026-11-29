@@ -11,7 +11,9 @@ import unittest
 import numpy as np
 import numpy.testing as npt
 
-from skbio import Protein
+import pandas as pd
+
+from skbio import DNA, RNA, Protein
 
 
 class TestProtein(unittest.TestCase):
@@ -139,6 +141,61 @@ class TestProtein(unittest.TestCase):
         self.assertIn('has gaps: False', obs)
         self.assertIn('has stops: True', obs)
 
+
+class TestProteinScale(unittest.TestCase):
+    def test_scale_types(self):
+        seq = Protein("ACAG")
+        exp = np.array([1.0, 2.0, 1.0, 3.0])
+        for scale in ({"A": 1, "C": 2, "G": 3, "T": 4},
+                      pd.Series({"A": 1.0, "C": 2.0, "G": 3.0})):
+            obs = seq.scale(scale)
+            self.assertEqual(obs.dtype, np.float64)
+            npt.assert_array_equal(obs, exp)
+        # vectors: dict of lists and DataFrame give one row per position
+        vec = {"A": [1, 0], "C": [0, 1], "G": [2, 2]}
+        exp = np.array([[1, 0], [0, 1], [1, 0], [2, 2]], dtype=float)
+        npt.assert_array_equal(seq.scale(vec), exp)
+        frame = pd.DataFrame(vec, index=["x", "y"]).T
+        npt.assert_array_equal(seq.scale(frame), exp)
+
+    def test_scale_empty_sequence(self):
+        self.assertEqual(Protein("").scale({"A": 1}).shape, (0,))
+        self.assertEqual(Protein("").scale({"A": [1, 2]}).shape, (0, 2))
+
+    def test_scale_errors(self):
+        seq = Protein("AC-N")
+        with self.assertRaisesRegex(ValueError, r"\['-', 'N'\] are not in"):
+            seq.scale({"A": 1, "C": 2})
+        with self.assertRaisesRegex(ValueError, "empty"):
+            seq.scale({})
+        with self.assertRaisesRegex(ValueError, "single characters"):
+            seq.scale({"AC": 1})
+        with self.assertRaisesRegex(ValueError, "same length"):
+            seq.scale({"A": [1, 2], "C": [1]})
+        with self.assertRaisesRegex(ValueError, "1D vectors"):
+            seq.scale({"A": [[1]], "C": [[2]]})
+
+    def test_scale_profile(self):
+        seq = Protein("ACGT")
+        scale = {"A": 1.0, "C": 2.0, "G": 3.0, "T": 4.0}
+        npt.assert_allclose(seq.scale_profile(scale, window=2), [1.5, 2.5, 3.5])
+        npt.assert_allclose(seq.scale_profile(scale, window=1), [1, 2, 3, 4])
+        npt.assert_allclose(seq.scale_profile(scale, window=4), [2.5])
+        self.assertEqual(seq.scale_profile(scale, window=5).shape, (0,))
+        # a scale of vectors gives one column per value
+        vec = {k: [v, -v] for k, v in scale.items()}
+        npt.assert_allclose(seq.scale_profile(vec, window=3), [[2, -2], [3, -3]])
+        for window in (0, -1, 1.5, True):
+            with self.assertRaisesRegex(ValueError, "positive integer"):
+                seq.scale_profile(scale, window=window)
+
+
+    def test_not_for_nucleotides(self):
+        # amino acid scales and properties are not defined for DNA or RNA
+        for seq in (DNA("ACGT"), RNA("ACGU")):
+            for name in ("scale", "scale_profile", "hydrophobic_moment",
+                         "aliphatic_index", "net_charge", "isoelectric_point"):
+                self.assertFalse(hasattr(seq, name), name)
 
 if __name__ == "__main__":
     unittest.main()

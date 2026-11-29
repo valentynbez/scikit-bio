@@ -292,6 +292,160 @@ class Protein(GrammaredSequence):
         """
         return bool(self.stops().any())
 
+    def scale(self, scale):
+        r"""Look up a per-character scale along the sequence.
+
+        A scale assigns one value, or a vector of values, to each character, such as
+        a hydrophobicity scale or a set of physicochemical descriptors of amino
+        acids. This method replaces each character of the sequence with its value(s).
+
+        .. versionadded:: 0.7.5
+
+        Parameters
+        ----------
+        scale : dict, pd.Series or pd.DataFrame
+            Values by character. A dict maps characters to a number or to a vector of
+            numbers (all of the same length); a Series is indexed by character; a
+            DataFrame is indexed by character, with one column per value.
+
+        Returns
+        -------
+        ndarray of float
+            Array of shape ``(len(self),)`` for a scale of one value per character,
+            or ``(len(self), n_values)`` for a scale of vectors.
+
+        Raises
+        ------
+        ValueError
+            If the sequence contains characters absent from `scale`, or if `scale`
+            is empty, has keys that are not single characters, or has vectors of
+            different lengths.
+
+        See Also
+        --------
+        scale_profile
+
+        Notes
+        -----
+        No scale is built in: values come from the caller, e.g., from the AAindex
+        database [1]_ or from the publication that defines the scale. Characters
+        such as gaps, stops and degenerates are looked up like any other, so they
+        must be in `scale` if the sequence contains them.
+
+        Values are looked up through a table indexed by character code, so the cost
+        is linear in the sequence length.
+
+        Scales are defined for amino acids, so this method is available on
+        :class:`Protein` only, not on nucleotide sequences.
+
+        References
+        ----------
+        .. [1] Kawashima, S., Pokarowski, P., Pokarowska, M., Kolinski, A., Katayama,
+           T., & Kanehisa, M. (2008). AAindex: amino acid index database, progress
+           report 2008. Nucleic Acids Research, 36, D202-D205.
+
+        Examples
+        --------
+        >>> from skbio import Protein
+        >>> scale = {"A": 1.8, "K": -3.9, "L": 3.8}
+        >>> Protein("KALK").scale(scale)
+        array([-3.9,  1.8,  3.8, -3.9])
+
+        A scale of vectors gives one row per position:
+
+        >>> import pandas as pd
+        >>> scale = pd.DataFrame({"x": [1.0, 2.0], "y": [0.0, -1.0]}, index=["A", "K"])
+        >>> Protein("KA").scale(scale)
+        array([[ 2., -1.],
+               [ 1.,  0.]])
+
+        """
+        if hasattr(scale, "index") and hasattr(scale, "to_numpy"):  # Series, frame
+            keys = list(scale.index)
+            values = scale.to_numpy(dtype=float)
+        else:
+            keys = list(scale)
+            try:
+                values = np.array([scale[k] for k in keys], dtype=float)
+            except ValueError:
+                raise ValueError("Vectors in `scale` must all have the same length.")
+        if not keys:
+            raise ValueError("`scale` is empty.")
+        if not all(isinstance(k, str) and len(k) == 1 for k in keys):
+            raise ValueError("Keys of `scale` must be single characters.")
+        if values.ndim > 2:
+            raise ValueError("Values of `scale` must be numbers or 1D vectors.")
+
+        # ASCII code -> row of `values`; -1 marks characters absent from the scale.
+        row = np.full(128, -1)
+        row[[ord(k) for k in keys]] = np.arange(len(keys))
+        idx = row[self._bytes]
+        if (missing := idx < 0).any():
+            chars = sorted(set(str(self)[i] for i in np.flatnonzero(missing)))
+            raise ValueError(f"Characters {chars} are not in `scale`.")
+        return values[idx]
+
+    def scale_profile(self, scale, window=11):
+        r"""Average a per-character scale over a sliding window.
+
+        For example, a hydrophobicity profile, as used to find transmembrane
+        segments [1]_ or surface regions of a protein.
+
+        .. versionadded:: 0.7.5
+
+        Parameters
+        ----------
+        scale : dict, pd.Series or pd.DataFrame
+            Values by character, as in :meth:`scale`.
+        window : int, optional
+            Number of consecutive positions averaged. Default is 11.
+
+        Returns
+        -------
+        ndarray of float
+            Mean of the scale over each window, from the window starting at the first
+            position to the one ending at the last: shape
+            ``(len(self) - window + 1,)``, or ``(len(self) - window + 1, n_values)``
+            for a scale of vectors. Empty if the sequence is shorter than `window`.
+
+        Raises
+        ------
+        ValueError
+            If `window` is not a positive integer.
+
+        See Also
+        --------
+        scale
+
+        Notes
+        -----
+        Element ``i`` of the profile is the mean of the scale over positions ``i``
+        to ``i + window - 1``; to assign it to the central position of the window,
+        it corresponds to position ``i + (window - 1) // 2``.
+
+        References
+        ----------
+        .. [1] Kyte, J., & Doolittle, R. F. (1982). A simple method for displaying
+           the hydropathic character of a protein. Journal of Molecular Biology,
+           157(1), 105-132.
+
+        Examples
+        --------
+        >>> from skbio import Protein
+        >>> scale = {"A": 1.0, "K": -1.0}
+        >>> Protein("AAKKA").scale_profile(scale, window=3)
+        array([ 0.33333333, -0.33333333, -0.33333333])
+
+        """
+        if isinstance(window, bool) or not isinstance(window, (int, np.integer)):
+            raise ValueError("`window` must be a positive integer.")
+        if window < 1:
+            raise ValueError("`window` must be a positive integer.")
+        values = self.scale(scale)
+        n = max(len(self) - window + 1, 0)
+        csum = np.cumsum(np.concatenate([np.zeros((1, *values.shape[1:])), values]), 0)
+        return (csum[window : window + n] - csum[:n]) / window
+
     @overrides(GrammaredSequence)
     def _repr_stats(self):
         """Define custom statistics to display in the sequence's repr."""
