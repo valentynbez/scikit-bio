@@ -39,6 +39,7 @@ Embedding vector utilities
     embed_vec_to_distances
     embed_vec_to_ordination
     embed_vec_to_dataframe
+    embed_vec_knn
 
 """
 
@@ -59,6 +60,7 @@ from ._embedding import (
     embed_vec_to_distances,
     embed_vec_to_ordination,
     embed_vec_to_dataframe,
+    embed_vec_knn,
 )
 
 from ._protein import ProteinEmbedding, ProteinVector, example_protein_embedding
@@ -73,6 +75,7 @@ __all__ = [
     "embed_vec_to_distances",
     "embed_vec_to_ordination",
     "embed_vec_to_dataframe",
+    "embed_vec_knn",
     "ProteinEmbedding",
     "ProteinVector",
     "example_protein_embedding",

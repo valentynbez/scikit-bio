@@ -11,7 +11,7 @@ from unittest import TestCase, main
 import numpy as np
 import numpy.testing as npt
 import pandas as pd
-from scipy.spatial.distance import euclidean
+from scipy.spatial.distance import cdist, euclidean
 
 from skbio.sequence import DNA, Protein
 from skbio import DistanceMatrix, OrdinationResults
@@ -24,7 +24,8 @@ from skbio.embedding._embedding import (
     embed_vec_to_numpy,
     embed_vec_to_dataframe,
     embed_vec_to_distances,
-    embed_vec_to_ordination
+    embed_vec_to_ordination,
+    embed_vec_knn,
 )
 
 
@@ -240,7 +241,7 @@ class EmbedVecUtilityTests(TestCase):
 
     def test_embed_vec_to_distances(self):
         # Test if to_distances returns a DistanceMatrix object
-        obs = embed_vec_to_distances(self.seq_vectors)
+        obs = embed_vec_to_distances(self.seq_vectors, metric="euclidean")
         self.assertIsInstance(obs, DistanceMatrix)
         self.assertTupleEqual(obs.shape, (3, 3))
         self.assertTrue(all(isinstance(d, float) for d in obs.condensed_form()))
@@ -267,6 +268,35 @@ class EmbedVecUtilityTests(TestCase):
         self.assertEqual(obs.ids, ("AA", "CC", "GG"))
         obs = embed_vec_to_distances(vecs, metric=lambda u, v: abs(u - v).sum())
         npt.assert_allclose(obs.condensed_form(), [4., 2., 6.])
+
+    def test_embed_vec_to_distances_default_cosine(self):
+        obs = embed_vec_to_distances(self.seq_vectors)
+        exp = embed_vec_to_distances(self.seq_vectors, metric="cosine")
+        npt.assert_allclose(obs.data, exp.data)
+
+    def test_embed_vec_knn(self):
+        refs = [SequenceVector(np.array(v), s) for v, s in
+                [([1., 0.], "AA"), ([0., 1.], "CC"), ([1., 1.], "GG"),
+                 ([-1., 0.], "TT")]]
+        query = [SequenceVector(np.array([1., 0.1]), "Q1"),
+                 SequenceVector(np.array([-1., -0.1]), "Q2")]
+        ids, dists = embed_vec_knn(query, refs, k=2)
+        npt.assert_array_equal(ids, [["AA", "GG"], ["TT", "CC"]])
+        exp = cdist(embed_vec_to_numpy(query), embed_vec_to_numpy(refs), "cosine")
+        npt.assert_allclose(dists, [exp[0, [0, 2]], exp[1, [3, 1]]])
+        # k capped at the number of references, sorted ascending, iterators work
+        ids, dists = embed_vec_knn(iter(query), iter(refs), k=10,
+                                   metric="euclidean")
+        self.assertTupleEqual(ids.shape, (2, 4))
+        self.assertTrue((np.diff(dists, axis=1) >= 0).all())
+        self.assertEqual(ids[0, 0], "AA")
+        # self query: nearest is itself at distance 0
+        ids, dists = embed_vec_knn(refs, refs, k=1)
+        npt.assert_array_equal(ids[:, 0], ["AA", "CC", "GG", "TT"])
+        npt.assert_allclose(dists, 0, atol=1e-12)
+        for k in (0, -1, 1.5, True):
+            with self.assertRaisesRegex(ValueError, "positive integer"):
+                embed_vec_knn(query, refs, k=k)
 
     def test_embed_vec_to_ordination(self):
         # Test if to_ordination returns an OrdinationResults object

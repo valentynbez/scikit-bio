@@ -16,6 +16,7 @@
 * The `permdisp` GPU kernel now reads only each group's samples instead of scanning all of them, so its time grows far less with the number of groups. The 64-group limit is gone and the dimension limit is raised from 64 to 1024 ([#2649](https://github.com/scikit-bio/scikit-bio/pull/2649)).
 * `pcoa` now centers a condensed `DistanceMatrix` or condensed vector in place after expanding it, which saves one full-size copy of the matrix on NumPy ([#2671](https://github.com/scikit-bio/scikit-bio/pull/2671)).
 * Added `SequenceEmbedding.pool` to reduce a per-character embedding (e.g., per-residue embedding from a protein language model) into a single vector by mean or max pooling, or by taking the start (CLS) token embedding, which `ProteinEmbedding` now keeps when `clip_head=True`. It returns the matching vector type, such as `ProteinVector` for a `ProteinEmbedding`.
+* Added `embed_vec_knn` to find the k nearest reference vectors of each query vector, with cosine distance by default.
 
 ### Bug Fixes
 
@@ -40,6 +41,7 @@
 
 * Dropped support for Python 3.10 as it has reached end-of-life (EOL). scikit-bio now supports Python 3.11 through 3.14 ([#2601](https://github.com/scikit-bio/scikit-bio/pull/2601)).
 * `GrammaredSequence` subclasses may define only `definite_chars`, without defining gap or degenerate characters. When a subclass defines `gap_chars` but not `default_gap_char`, its first sorted gap character is used as the default.
+* The default `metric` of `embed_vec_to_distances` changed from `"euclidean"` to `"cosine"`, the common choice for language model embeddings. Pass `metric="euclidean"` for the previous behavior.
 * Clarified the notion of "internal node" in `TreeNode`, which are nodes with at least one child. The root of a tree is an internal node as long as it has any children. Fixed `TreeNode.__repr__` internal node count to match this definition.
 
 

@@ -9,7 +9,7 @@
 import numpy as np
 import pandas as pd
 from scipy.linalg import svd
-from scipy.spatial.distance import pdist
+from scipy.spatial.distance import cdist, pdist
 
 from skbio.sequence import Sequence
 from skbio._base import SkbioObject
@@ -349,7 +349,7 @@ def embed_vec_to_numpy(vectors, validate=True):
     return data
 
 
-def embed_vec_to_distances(vectors, metric="euclidean", validate=True):
+def embed_vec_to_distances(vectors, metric="cosine", validate=True):
     r"""Convert EmbeddingVector objects to a DistanceMatrix object.
 
     Parameters
@@ -359,7 +359,12 @@ def embed_vec_to_distances(vectors, metric="euclidean", validate=True):
         subclass EmbeddingVector.
     metric : str or callable, optional
         The distance metric to use. Must be a valid metric for
-        ``scipy.spatial.distance.pdist``.
+        :func:`scipy.spatial.distance.pdist`. Default is "cosine", the common
+        choice for language model embeddings.
+
+        .. versionchanged:: 0.7.5
+            The default changed from "euclidean" to "cosine".
+
     validate : bool, optional
         If ``True``, validate that all vectors have the same length
         and are valid types.
@@ -474,3 +479,73 @@ def embed_vec_to_dataframe(vectors, validate=True):
     vectors = list(vectors)
     data = embed_vec_to_numpy(vectors, validate=validate)
     return pd.DataFrame(data, index=[str(ev) for ev in vectors])
+
+
+def embed_vec_knn(query, vectors, k=5, metric="cosine", validate=True):
+    r"""Find the nearest neighbors of query vectors among reference vectors.
+
+    .. versionadded:: 0.7.5
+
+    Parameters
+    ----------
+    query : iterable of EmbeddingVector objects
+        Vectors whose neighbors are searched for.
+    vectors : iterable of EmbeddingVector objects
+        Reference vectors to search among. They must have the same dimension as
+        `query`.
+    k : int, optional
+        Number of neighbors per query. Capped at the number of reference vectors.
+        Default is 5.
+    metric : str or callable, optional
+        The distance metric to use. Must be a valid metric for
+        :func:`scipy.spatial.distance.cdist`. Default is "cosine".
+    validate : bool, optional
+        If ``True``, validate that the vectors in each of `query` and `vectors`
+        have the same length and are valid types.
+
+    Returns
+    -------
+    ids : ndarray of str of shape (n_queries, k)
+        IDs of the neighbors of each query, nearest first.
+    distances : ndarray of float of shape (n_queries, k)
+        Distances from each query to its neighbors, in ascending order.
+
+    Raises
+    ------
+    ValueError
+        If `k` is not a positive integer.
+
+    Notes
+    -----
+    The search is exhaustive: it computes all distances between queries and
+    references. A query that is also among the references is its own nearest
+    neighbor, at distance zero.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from skbio.embedding import ProteinVector, embed_vec_knn
+    >>> refs = [ProteinVector(np.array(v), s) for v, s in
+    ...         [([1., 0.], "AAA"), ([0., 1.], "CCC"), ([1., 1.], "GGG")]]
+    >>> query = [ProteinVector(np.array([2., 0.1]), "MMM")]
+    >>> ids, dists = embed_vec_knn(query, refs, k=2)
+    >>> ids
+    array([['AAA', 'GGG']], dtype='<U3')
+
+    """
+    if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 1:
+        raise ValueError("`k` must be a positive integer.")
+    vectors = list(vectors)
+    ref = embed_vec_to_numpy(vectors, validate=validate)
+    qry = embed_vec_to_numpy(query, validate=validate)
+    ids = np.array([str(ev) for ev in vectors])
+
+    # ponytail: brute-force distance matrix of n_queries x n_refs in memory; batch
+    # the queries or use a KD-tree / approximate index for very large sets.
+    dist = cdist(qry, ref, metric)
+    k = min(k, ref.shape[0])
+    idx = np.argpartition(dist, k - 1, axis=1)[:, :k]
+    near = np.take_along_axis(dist, idx, axis=1)
+    order = np.argsort(near, axis=1, kind="stable")
+    idx = np.take_along_axis(idx, order, axis=1)
+    return ids[idx], np.take_along_axis(near, order, axis=1)
