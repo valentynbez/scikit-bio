@@ -32,6 +32,7 @@
 * Fixed `embed_vec_to_numpy`, `embed_vec_to_distances`, `embed_vec_to_ordination` and `embed_vec_to_dataframe` failing on one-shot iterables such as generators, which were exhausted by validation before the data were stacked.
 * Fixed `Embedding` and `SequenceEmbedding` raising `AttributeError` when the embedding is given as a nested list or other non-NumPy array-like.
 * Fixed `embed_vec_to_ordination` decomposing uncentered vectors, so that the first axis mostly captured the mean vector and the proportions explained did not describe variance among objects. The vectors are now column-centered by default (i.e., PCA); pass `center=False` for the previous behavior. Inputs with zero total variance after centering, such as a single vector or identical vectors, now raise a `ValueError` instead of returning NaN proportions explained.
+* Fixed `embed_vec_to_distances` raising "Counts cannot contain negative values" on embeddings with negative values, which includes virtually all language model embeddings. Distances are now computed directly with SciPy's `pdist` instead of through `beta_diversity`, which validated the input as counts.
 * Fixed `permanova`, and `mantel` with the pearson or spearman method, raising on a condensed `DistanceMatrix` backed by a non-NumPy array, such as a GPU-resident one. The matrix is now expanded to full form on its own device ([#2664](https://github.com/scikit-bio/scikit-bio/pull/2664)).
 
 ### Miscellaneous

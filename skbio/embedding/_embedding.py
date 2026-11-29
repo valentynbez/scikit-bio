@@ -9,11 +9,12 @@
 import numpy as np
 import pandas as pd
 from scipy.linalg import svd
+from scipy.spatial.distance import pdist
 
 from skbio.sequence import Sequence
 from skbio._base import SkbioObject
 from skbio.stats.ordination import OrdinationResults
-from skbio.diversity import beta_diversity
+from skbio.stats.distance import DistanceMatrix
 from skbio.io.descriptors import Read, Write
 
 
@@ -305,7 +306,7 @@ def embed_vec_to_distances(vectors, metric="euclidean", validate=True):
     vectors = list(vectors)
     data = embed_vec_to_numpy(vectors, validate=validate)
     ids = [str(ev) for ev in vectors]
-    return beta_diversity(metric, data, ids)
+    return DistanceMatrix(pdist(data, metric), ids)
 
 
 def embed_vec_to_ordination(vectors, validate=True, center=True):

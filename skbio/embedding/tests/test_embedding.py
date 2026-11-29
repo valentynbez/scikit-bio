@@ -241,6 +241,16 @@ class EmbedVecUtilityTests(TestCase):
         obs = embed_vec_to_distances(self.seq_vectors, validate=False)
         self.assertIsInstance(obs, DistanceMatrix)
 
+    def test_embed_vec_to_distances_negative(self):
+        # Real embeddings have negative values.
+        vecs = [SequenceVector(np.array(v), s) for v, s in
+                [([1., -1.], "AA"), ([-1., 1.], "CC"), ([2., -2.], "GG")]]
+        obs = embed_vec_to_distances(vecs, metric="cosine")
+        npt.assert_allclose(obs.condensed_form(), [2., 0., 2.], atol=1e-12)
+        self.assertEqual(obs.ids, ("AA", "CC", "GG"))
+        obs = embed_vec_to_distances(vecs, metric=lambda u, v: abs(u - v).sum())
+        npt.assert_allclose(obs.condensed_form(), [4., 2., 6.])
+
     def test_embed_vec_to_ordination(self):
         # Test if to_ordination returns an OrdinationResults object
         obs = embed_vec_to_ordination(self.seq_vectors)
