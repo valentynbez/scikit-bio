@@ -17,6 +17,7 @@
 * `pcoa` now centers a condensed `DistanceMatrix` or condensed vector in place after expanding it, which saves one full-size copy of the matrix on NumPy ([#2671](https://github.com/scikit-bio/scikit-bio/pull/2671)).
 * Added `SequenceEmbedding.pool` to reduce a per-character embedding (e.g., per-residue embedding from a protein language model) into a single vector by mean or max pooling, or by taking the start (CLS) token embedding, which `ProteinEmbedding` now keeps when `clip_head=True`. It returns the matching vector type, such as `ProteinVector` for a `ProteinEmbedding`.
 * Added `embed_vec_knn` to find the k nearest reference vectors of each query vector, with cosine distance by default.
+* Added the `keyed_embed` format to read HDF5 files that store one embedding per object as a dataset named by its identifier, such as the precomputed protein language model embeddings distributed by UniProt and files written by bio_embeddings. 1D datasets are read as `ProteinVector` and 2D datasets as `ProteinEmbedding`. Sequences are joined by identifier from a mapping or from `Protein` objects read from FASTA, matching UniProt FASTA identifiers (`sp|ACC|NAME`) by accession.
 
 ### Bug Fixes
 
